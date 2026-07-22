@@ -18,7 +18,10 @@ jobs:
         with:
           node-version: '20'
           registry-url: 'https://registry.npmjs.org'
-      - run: npm ci
+      # --ignore-scripts skips native postinstall builds (e.g. isolated-vm, a
+      # transitive dep of n8n-workflow needing Node >=22 + node-gyp). We only need
+      # n8n-workflow's type definitions for tsc, not its compiled runtime.
+      - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run build
       - run: npm publish --provenance --access public
