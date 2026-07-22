@@ -1,0 +1,64 @@
+{
+  "name": "n8n-nodes-google-workspace-sa",
+  "version": "0.1.0",
+  "description": "Call Gmail and Admin SDK APIs as any user in your Google Workspace domain, using a service account with domain-wide delegation \u2014 impersonates a different mailbox on every call.",
+  "keywords": [
+    "n8n-community-node-package",
+    "google workspace",
+    "gmail",
+    "admin sdk",
+    "service account",
+    "domain-wide delegation",
+    "impersonation"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/cyberneticsplus-services/n8n-nodes-google-workspace-sa",
+  "author": {
+    "name": "Cyberneticsplus",
+    "url": "https://cyberneticsplus.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cyberneticsplus-services/n8n-nodes-google-workspace-sa.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cyberneticsplus-services/n8n-nodes-google-workspace-sa/issues"
+  },
+  "engines": {
+    "node": ">=20.15"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc && npm run build:icons",
+    "build:icons": "node -e \"const fs=require('fs'),p=require('path');function walk(d){for(const f of fs.readdirSync(d)){const s=p.join(d,f);if(fs.statSync(s).isDirectory())walk(s);else if(f.endsWith('.svg')){const o=p.join('dist',s);fs.mkdirSync(p.dirname(o),{recursive:true});fs.copyFileSync(s,o);}}}['nodes','credentials'].forEach(d=>fs.existsSync(d)&&walk(d));\"",
+    "lint": "eslint nodes credentials package.json",
+    "lintfix": "eslint nodes credentials package.json --fix"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/GoogleWorkspaceSaApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/GoogleWorkspaceSa/GoogleWorkspaceSa.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@typescript-eslint/parser": "^7.18.0",
+    "eslint": "^8.57.1",
+    "eslint-plugin-n8n-nodes-base": "^1.16.7",
+    "n8n-workflow": "^2.16.0",
+    "typescript": "^5.5.4"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}
