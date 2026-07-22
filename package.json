@@ -12,17 +12,17 @@
     "impersonation"
   ],
   "license": "MIT",
-  "homepage": "https://github.com/cyberneticsplus-services/n8n-nodes-google-workspace-sa",
+  "homepage": "https://github.com/Cyberneticsplus-Services/n8n-nodes-google-workspace-sa",
   "author": {
     "name": "Cyberneticsplus",
     "url": "https://cyberneticsplus.com"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cyberneticsplus-services/n8n-nodes-google-workspace-sa.git"
+    "url": "git+https://github.com/Cyberneticsplus-Services/n8n-nodes-google-workspace-sa.git"
   },
   "bugs": {
-    "url": "https://github.com/cyberneticsplus-services/n8n-nodes-google-workspace-sa/issues"
+    "url": "https://github.com/Cyberneticsplus-Services/n8n-nodes-google-workspace-sa/issues"
   },
   "engines": {
     "node": ">=20.15"
