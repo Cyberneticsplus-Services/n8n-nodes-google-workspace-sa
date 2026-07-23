@@ -5,6 +5,7 @@ import {
 	INodeType,
 	INodeTypeDescription,
 	IHttpRequestMethods,
+	NodeConnectionTypes,
 	NodeOperationError,
 } from 'n8n-workflow';
 import * as crypto from 'crypto';
@@ -24,15 +25,6 @@ interface Sa {
 
 const b64url = (s: string | Buffer) =>
 	Buffer.from(s).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-function parseSa(saKey: string): Sa {
-	const sa = JSON.parse(saKey) as Sa;
-	if (!sa.client_email || !sa.private_key) {
-		// eslint-disable-next-line n8n-nodes-base/node-execute-block-wrong-error-thrown -- pure helper, no node context
-		throw new Error('Service Account key is missing client_email / private_key');
-	}
-	return sa;
-}
 
 // Sign a domain-wide-delegation JWT. Pure (context-free) so both the run-time and
 // the credential-test paths can reuse it.
@@ -71,8 +63,10 @@ async function mintToken(ctx: IExecuteFunctions, sa: Sa, subject: string, scope:
 		body: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt },
 	})) as { access_token?: string; error?: string; error_description?: string };
 	if (!res.access_token) {
-		// eslint-disable-next-line n8n-nodes-base/node-execute-block-wrong-error-thrown -- pure helper, no node context
-		throw new Error(`token error: ${res.error_description ?? res.error ?? 'no access_token returned'}`);
+		throw new NodeOperationError(
+			ctx.getNode(),
+			`Token error: ${res.error_description ?? res.error ?? 'no access_token returned'}`,
+		);
 	}
 	return res.access_token;
 }
@@ -110,15 +104,16 @@ export class GoogleWorkspaceSa implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Google Workspace (Service Account)',
 		name: 'googleWorkspaceSa',
-		icon: 'file:googleWorkspaceSa.svg',
+		icon: { light: 'file:googleWorkspaceSa.light.svg', dark: 'file:googleWorkspaceSa.dark.svg' },
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description:
 			'Call Gmail and Admin SDK APIs as any user in your Google Workspace domain, using a service account with domain-wide delegation. Impersonates a different mailbox on every call.',
 		defaults: { name: 'Google Workspace (SA)' },
-		inputs: ['main'],
-		outputs: ['main'],
+		usableAsTool: true,
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
 		credentials: [{ name: 'googleWorkspaceSaApi', required: true }],
 		properties: [
 			{
@@ -331,9 +326,12 @@ export class GoogleWorkspaceSa implements INodeType {
 		const creds = await this.getCredentials('googleWorkspaceSaApi');
 		let sa: Sa;
 		try {
-			sa = parseSa(creds.saKey as string);
-		} catch (e) {
-			throw new NodeOperationError(this.getNode(), (e as Error).message);
+			sa = JSON.parse(creds.saKey as string) as Sa;
+		} catch {
+			throw new NodeOperationError(this.getNode(), 'Service Account JSON Key is not valid JSON');
+		}
+		if (!sa.client_email || !sa.private_key) {
+			throw new NodeOperationError(this.getNode(), 'Service Account key is missing client_email / private_key');
 		}
 		const adminEmail = creds.adminEmail as string;
 		if (!adminEmail) throw new NodeOperationError(this.getNode(), 'Credential is missing the Admin Email');
@@ -447,13 +445,15 @@ export class GoogleWorkspaceSa implements INodeType {
 						itemIndex: i,
 					});
 				}
-			} catch (e: any) {
+			} catch (error) {
 				if (this.continueOnFail()) {
-					returnData.push({ json: { error: `${e.message ?? e}`.slice(0, 300) }, pairedItem: { item: i } });
+					returnData.push({
+						json: { error: (error as Error).message ?? String(error) },
+						pairedItem: { item: i },
+					});
 					continue;
 				}
-				if (e instanceof NodeOperationError) throw e;
-				throw new NodeOperationError(this.getNode(), `${e.message ?? e}`, { itemIndex: i });
+				throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
 			}
 		}
 

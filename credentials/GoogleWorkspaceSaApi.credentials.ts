@@ -4,6 +4,7 @@ import {
 	ICredentialTestRequest,
 	ICredentialType,
 	IDataObject,
+	Icon,
 	IHttpRequestHelper,
 	INodeProperties,
 } from 'n8n-workflow';
@@ -59,6 +60,8 @@ export class GoogleWorkspaceSaApi implements ICredentialType {
 
 	displayName = 'Google Workspace Service Account API';
 
+	icon: Icon = { light: 'file:googleWorkspaceSa.light.svg', dark: 'file:googleWorkspaceSa.dark.svg' };
+
 	documentationUrl = 'https://developers.google.com/workspace/guides/create-credentials';
 
 	properties: INodeProperties[] = [
@@ -87,6 +90,7 @@ export class GoogleWorkspaceSaApi implements ICredentialType {
 			displayName: 'Session Token',
 			name: 'sessionToken',
 			type: 'hidden',
+			typeOptions: { password: true },
 			default: '',
 		},
 	];
