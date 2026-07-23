@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     "outDir": "./dist",
     "rootDir": ".",
-    "declaration": true,
+    "declaration": false,
     "sourceMap": false,
     "noUnusedLocals": false
   },

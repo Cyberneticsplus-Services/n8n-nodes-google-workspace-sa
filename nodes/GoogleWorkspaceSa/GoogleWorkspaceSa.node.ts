@@ -1,9 +1,6 @@
 import {
 	IDataObject,
 	IExecuteFunctions,
-	ICredentialTestFunctions,
-	ICredentialsDecrypted,
-	INodeCredentialTestResult,
 	INodeExecutionData,
 	INodeType,
 	INodeTypeDescription,
@@ -11,6 +8,7 @@ import {
 	NodeOperationError,
 } from 'n8n-workflow';
 import * as crypto from 'crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Auth — service-account JWT (RS256), impersonating a user via domain-wide
@@ -28,7 +26,7 @@ interface Sa {
 const b64url = (s: string | Buffer) =>
 	Buffer.from(s).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => delay(ms);
 
 // Retry transient failures (429 + 5xx) with exponential backoff + jitter.
 async function withRetry<T>(fn: () => Promise<T>, max = 5): Promise<T> {
@@ -146,7 +144,7 @@ export class GoogleWorkspaceSa implements INodeType {
 		defaults: { name: 'Google Workspace (SA)' },
 		inputs: ['main'],
 		outputs: ['main'],
-		credentials: [{ name: 'googleWorkspaceSaApi', required: true, testedBy: 'googleWorkspaceSaApiTest' }],
+		credentials: [{ name: 'googleWorkspaceSaApi', required: true }],
 		properties: [
 			{
 				displayName: 'Resource',
@@ -352,48 +350,6 @@ export class GoogleWorkspaceSa implements INodeType {
 				displayOptions: { show: { resource: ['custom'], customMethod: ['POST', 'PUT', 'PATCH'] } },
 			},
 		],
-	};
-
-	methods = {
-		credentialTest: {
-			async googleWorkspaceSaApiTest(
-				this: ICredentialTestFunctions,
-				credential: ICredentialsDecrypted,
-			): Promise<INodeCredentialTestResult> {
-				const data = (credential.data ?? {}) as { saKey?: string; adminEmail?: string };
-				let sa: Sa;
-				try {
-					sa = parseSa(data.saKey ?? '');
-				} catch (e) {
-					return { status: 'Error', message: `Service Account JSON Key is not valid: ${(e as Error).message}` };
-				}
-				if (!data.adminEmail) {
-					return { status: 'Error', message: 'Admin Email is required' };
-				}
-				try {
-					const jwt = signJwt(sa, data.adminEmail, ADMIN_SCOPE);
-					const tokRes = (await this.helpers.request({
-						method: 'POST',
-						uri: 'https://oauth2.googleapis.com/token',
-						form: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt },
-						json: true,
-					})) as { access_token?: string };
-					if (!tokRes.access_token) return { status: 'Error', message: 'No access token returned' };
-					await this.helpers.request({
-						method: 'GET',
-						uri: `${ADMIN_BASE}/users?customer=my_customer&maxResults=1`,
-						headers: { Authorization: `Bearer ${tokRes.access_token}` },
-						json: true,
-					});
-					return { status: 'OK', message: 'Authentication successful' };
-				} catch (e: any) {
-					return {
-						status: 'Error',
-						message: `Authentication failed: ${`${e.message ?? e}`.slice(0, 240)}`,
-					};
-				}
-			},
-		},
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
