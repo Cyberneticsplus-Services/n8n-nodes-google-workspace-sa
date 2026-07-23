@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-google-workspace-sa",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Call Gmail and Admin SDK APIs as any user in your Google Workspace domain, using a service account with domain-wide delegation \u2014 impersonates a different mailbox on every call.",
   "keywords": [
     "n8n-community-node-package",

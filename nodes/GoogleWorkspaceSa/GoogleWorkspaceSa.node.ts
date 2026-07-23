@@ -8,14 +8,13 @@ import {
 	NodeOperationError,
 } from 'n8n-workflow';
 import * as crypto from 'crypto';
-import { setTimeout as delay } from 'node:timers/promises';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Auth — service-account JWT (RS256), impersonating a user via domain-wide
-// delegation, with exponential backoff on 429 / 5xx. This is the whole point of
-// the node: n8n's built-in Google credential is locked to ONE impersonation user,
-// so it can't act as a different mailbox on each call. Here every operation mints
-// a fresh token for exactly the user it targets.
+// delegation. This is the whole point of the node: n8n's built-in Google
+// credential is locked to ONE impersonation user, so it can't act as a different
+// mailbox on each call. Here every operation mints a fresh token for exactly the
+// user it targets. For rate-limit resilience, enable "Retry On Fail" on the node.
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface Sa {
@@ -25,26 +24,6 @@ interface Sa {
 
 const b64url = (s: string | Buffer) =>
 	Buffer.from(s).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-const sleep = (ms: number) => delay(ms);
-
-// Retry transient failures (429 + 5xx) with exponential backoff + jitter.
-async function withRetry<T>(fn: () => Promise<T>, max = 5): Promise<T> {
-	let attempt = 0;
-	// eslint-disable-next-line no-constant-condition
-	while (true) {
-		try {
-			return await fn();
-		} catch (e: any) {
-			const status = e.statusCode ?? e.httpCode ?? e.response?.statusCode;
-			const retriable = status === 429 || (status >= 500 && status < 600);
-			if (!retriable || attempt >= max) throw e;
-			const backoff = Math.min(2 ** attempt * 500, 16000) + Math.floor(Math.random() * 400);
-			attempt++;
-			await sleep(backoff);
-		}
-	}
-}
 
 function parseSa(saKey: string): Sa {
 	const sa = JSON.parse(saKey) as Sa;
@@ -85,14 +64,12 @@ function signJwt(sa: Sa, subject: string, scope: string): string {
 // Run-time token mint (uses the execute context's httpRequest helper).
 async function mintToken(ctx: IExecuteFunctions, sa: Sa, subject: string, scope: string): Promise<string> {
 	const jwt = signJwt(sa, subject, scope);
-	const res = (await withRetry(() =>
-		ctx.helpers.httpRequest({
-			method: 'POST',
-			url: 'https://oauth2.googleapis.com/token',
-			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-			body: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt },
-		}),
-	)) as { access_token?: string; error?: string; error_description?: string };
+	const res = (await ctx.helpers.httpRequest({
+		method: 'POST',
+		url: 'https://oauth2.googleapis.com/token',
+		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+		body: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt },
+	})) as { access_token?: string; error?: string; error_description?: string };
 	if (!res.access_token) {
 		// eslint-disable-next-line n8n-nodes-base/node-execute-block-wrong-error-thrown -- pure helper, no node context
 		throw new Error(`token error: ${res.error_description ?? res.error ?? 'no access_token returned'}`);
@@ -108,19 +85,17 @@ async function gReq(
 	qs?: IDataObject,
 	body?: IDataObject,
 ): Promise<any> {
-	return withRetry(() =>
-		ctx.helpers.httpRequest({
-			method,
-			url,
-			qs,
-			body,
-			json: true,
-			headers: {
-				Authorization: `Bearer ${token}`,
-				...(body ? { 'Content-Type': 'application/json' } : {}),
-			},
-		}),
-	);
+	return ctx.helpers.httpRequest({
+		method,
+		url,
+		qs,
+		body,
+		json: true,
+		headers: {
+			Authorization: `Bearer ${token}`,
+			...(body ? { 'Content-Type': 'application/json' } : {}),
+		},
+	});
 }
 
 const ADMIN_SCOPE = 'https://www.googleapis.com/auth/admin.directory.user.readonly';
