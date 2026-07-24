@@ -86,11 +86,13 @@ export class GoogleWorkspaceSaApi implements ICredentialType {
 				'A Google Workspace super-admin to impersonate for the Directory API (used to verify the credential and to list mailboxes).',
 		},
 		// Populated at runtime by preAuthentication; hidden from the user.
+		// `expirable: true` is REQUIRED for n8n to invoke preAuthentication (incl.
+		// during the credential Test).
 		{
 			displayName: 'Session Token',
 			name: 'sessionToken',
 			type: 'hidden',
-			typeOptions: { password: true },
+			typeOptions: { password: true, expirable: true },
 			default: '',
 		},
 	];
@@ -109,11 +111,14 @@ export class GoogleWorkspaceSaApi implements ICredentialType {
 			throw new Error('Service Account key is missing client_email / private_key');
 		}
 		const jwt = signJwt(sa.client_email, sa.private_key, credentials.adminEmail as string, ADMIN_SCOPE);
+		// Encode the body explicitly as a form string so the token exchange works
+		// regardless of the request helper's object-body handling.
+		const form = `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(jwt)}`;
 		const res = (await this.helpers.httpRequest({
 			method: 'POST',
 			url: 'https://oauth2.googleapis.com/token',
 			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-			body: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt },
+			body: form,
 		})) as { access_token?: string };
 		return { sessionToken: res.access_token ?? '' };
 	}

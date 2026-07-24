@@ -56,11 +56,12 @@ function signJwt(sa: Sa, subject: string, scope: string): string {
 // Run-time token mint (uses the execute context's httpRequest helper).
 async function mintToken(ctx: IExecuteFunctions, sa: Sa, subject: string, scope: string): Promise<string> {
 	const jwt = signJwt(sa, subject, scope);
+	const form = `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(jwt)}`;
 	const res = (await ctx.helpers.httpRequest({
 		method: 'POST',
 		url: 'https://oauth2.googleapis.com/token',
 		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-		body: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt },
+		body: form,
 	})) as { access_token?: string; error?: string; error_description?: string };
 	if (!res.access_token) {
 		throw new NodeOperationError(
